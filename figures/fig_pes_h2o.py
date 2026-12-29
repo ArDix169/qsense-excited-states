@@ -154,7 +154,7 @@ def plot_spin(ax_pes, ax_err, spin):
     ax_pes.grid(True)
     plt.setp(ax_pes.get_xticklabels(), visible=False)
 
-    ax_err.set_ylabel(r'$|\Delta E|$ (mHa)')
+    ax_err.set_ylabel(r'$\Delta E$ (mHa)')
     ax_err.set_yscale('log')
     ax_err.axhline(y=1.6, **CHEM_ACC_KW)
     ax_err.grid(True, which='both')

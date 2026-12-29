@@ -102,6 +102,8 @@ def smooth(x, y, npts=300):
     return xs, PchipInterpolator(x, y)(xs)
 
 
+GEOM_LS = {1.0: '-', 1.5: '--', 1.875: '--', 3.0: ':'}
+
 fig = plt.figure(figsize=(COL_W, 4.4))
 gs = gridspec.GridSpec(2, 1, height_ratios=[1, 1], hspace=0.08,
                        left=0.22, right=0.97, top=0.88, bottom=0.12)
@@ -127,9 +129,8 @@ for r in geoms:
         keep, drop = _split(r, data)
         xk = [n for n, _ in keep]
         yk = [v for _, v in keep]
-        xs, ys = smooth(xk, yk)
-        ax.plot(xs, ys, '-', color=col)
-        ax.plot(xk, yk, linestyle='none', marker=g['marker'], color=col)
+        ax.plot(xk, yk, linestyle=GEOM_LS[r], linewidth=0.9,
+                marker=g['marker'], color=col)
         for n, _ in drop:                          # classical zero, hollow, no line
             ax.plot([n], [0], linestyle='none', marker=g['marker'],
                     color=col, markerfacecolor='white')
@@ -160,7 +161,7 @@ ax_dp.set_xlabel(r'Number of States Targeted in $\mathrm{H}_2\mathrm{O}$')
 CG = '0.25'
 pos = ax_cx.get_position()
 leg = fig.legend(handles=[Line2D([], [], color=shade(CG, GEOM_H2O[r]['weight']),
-                                 linestyle='-', marker=GEOM_H2O[r]['marker'],
+                                 linestyle=GEOM_LS[r], linewidth=0.9, marker=GEOM_H2O[r]['marker'],
                                  label=GEOM_H2O[r]['label']) for r in geoms],
                  ncol=3, loc='lower center',
                  bbox_to_anchor=(pos.x0, pos.y1 + 0.012, pos.width, 0.04),

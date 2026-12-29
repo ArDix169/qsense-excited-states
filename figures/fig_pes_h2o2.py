@@ -196,7 +196,7 @@ def plot_spin(ax_pes, ax_err, E_q, E_f, dE, r_q, r_f):
 
     ax_err.xaxis.set_major_locator(MultipleLocator(0.5))
 
-    ax_err.set_ylabel(r'$|\Delta E|$ (mHa)')
+    ax_err.set_ylabel(r'$\Delta E$ (mHa)')
     ax_err.grid(True, which='both')
 
     ax_err.set_yscale('log')

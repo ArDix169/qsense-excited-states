@@ -65,6 +65,9 @@ def smooth(x, y, npts=300):
     return xs, PchipInterpolator(x, y)(xs)
 
 
+GEOM_LS = {1.0: '-', 1.5: '--', 1.875: '--', 3.0: ':'}
+H2O2_LS = {1.5: '-', 1.875: '--', 3.0: ':'}
+
 fig = plt.figure(figsize=(COL_W, 4.6))
 gs = gridspec.GridSpec(2, 1, height_ratios=[1, 1], hspace=0.08,
                        left=0.20, right=0.97, top=0.86, bottom=0.115)
@@ -75,10 +78,8 @@ for r in CX_AVG:
     g = GEOM[r]
     for ax, avg, base in ((ax_cx, CX_AVG, C_CNOT), (ax_dp, DP_AVG, C_DEPTH)):
         col = shade(base, g['weight'])
-        xs, ys = smooth(n_states, avg[r])
-        ax.plot(xs, ys, '-', color=col)
-        ax.plot(n_states, avg[r], linestyle='none', marker=g['marker'],
-                color=col)
+        ax.plot(n_states, avg[r], linestyle=H2O2_LS[r], linewidth=0.9,
+                marker=g['marker'], color=col)
 
 # Linear, now that the maxima are gone: the averages span 9.8-33.1, which a
 # linear axis renders faithfully.  A log scale was only needed to hold them in
@@ -95,7 +96,7 @@ ax_dp.set_xlim(0.8, 5.2)
 ax_dp.set_xlabel(r'Number of States Targeted in $\mathrm{H}_2\mathrm{O}_2$')
 
 CG = '0.25'
-geom_h = [Line2D([], [], color=shade(CG, GEOM[r]['weight']), linestyle='-',
+geom_h = [Line2D([], [], color=shade(CG, GEOM[r]['weight']), linestyle=H2O2_LS[r], linewidth=0.9,
                  marker=GEOM[r]['marker'], label=GEOM[r]['label'])
           for r in CX_AVG]
 pos = ax_cx.get_position()
