@@ -166,8 +166,8 @@ C_CNOT, C_DEPTH = '#0077BB', '#EE7733'
 # Geometry encoding, wherever geometries appear as series.
 GEOM = {
     1.5:   {'label': r'1.5 \AA{} (eq.)',     'marker': 'o', 'weight': 1.00},
-    1.875: {'label': r'1.875 \AA{} (corr.)', 'marker': 's', 'weight': 0.78},
-    3.0:   {'label': r'3.0 \AA{} (diss.)',   'marker': 'v', 'weight': 0.58},
+    1.875: {'label': r'1.875 \AA{} (corr.)', 'marker': 's', 'weight': 1.00},
+    3.0:   {'label': r'3.0 \AA{} (diss.)',   'marker': 'v', 'weight': 1.00},
 }
 
 # H2O's three geometries are NOT H2O2's, so GEOM cannot be reused: 1.0 A is
@@ -177,8 +177,8 @@ GEOM = {
 # figures read as the same encoding across molecules.
 GEOM_H2O = {
     1.0: {'label': r'1.0 \AA{} (eq.)',     'marker': 'o', 'weight': 1.00},
-    1.5: {'label': r'1.5 \AA{} (corr.)',   'marker': 's', 'weight': 0.78},
-    3.0: {'label': r'3.0 \AA{} (diss.)',   'marker': 'v', 'weight': 0.58},
+    1.5: {'label': r'1.5 \AA{} (corr.)',   'marker': 's', 'weight': 1.00},
+    3.0: {'label': r'3.0 \AA{} (diss.)',   'marker': 'v', 'weight': 1.00},
 }
 
 FCI_KW = dict(color='black', linestyle='--', linewidth=0.8,

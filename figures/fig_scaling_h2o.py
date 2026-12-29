@@ -123,11 +123,11 @@ COST = {
 #
 # It cannot be drawn on a log axis, and dropping it would delete the strongest
 # instance of the paper's own claim -- that cost tracks retained quantum
-# structure, not dimension.  It is therefore drawn as an OPEN marker on the
-# axis floor with a downward tick, visually distinct from every measured point.
-# Implemented in the plotting loop below: exact zeros and sub-one-shot values
-# alike are drawn as open markers AT the one-shot threshold (2.56e-6 Ha^2).
-CLASSICAL_ZERO = 'open marker at the one-shot threshold'
+# structure, not dimension.  It is therefore drawn as an OPEN marker in a
+# separate strip labelled 0, below a break in the log axis.  Positive values
+# below one shot (e.g. 3.0 A, n=5) are real measured costs and are plotted at
+# their true values, below the M = 1 line.
+CLASSICAL_ZERO = 'open marker in a separate 0 strip below an axis break'
 
 
 RESULTS = (sys.argv[1] if len(sys.argv) > 1
@@ -225,15 +225,29 @@ def smooth(x, y, log=False, npts=300):
 
 # Axis range is set by the UNCENSORED points only.  Including the censored
 # values is what forced the twelve-decade axis in the first place.
-_shown = [v for r in PLOT_GEOMS for v in COST[r]
-          if np.isfinite(v) and v >= CENSOR_AT]
+# REVISED: every POSITIVE cost is a measured value and is plotted where it is,
+# including those below one shot.  Only an exact zero (no quantum elements at
+# all) is drawn off-scale, at the axis floor.
+_shown = [v for r in PLOT_GEOMS for v in COST[r] if np.isfinite(v) and v > 0]
 DLO, DHI = min(_shown), max(_shown)
+GEOM_LS = {1.0: '-', 1.5: '--', 3.0: ':'}
 
 fig = plt.figure(figsize=(COL_W, 4.4))
-gs = gridspec.GridSpec(2, 1, height_ratios=[1, 1], hspace=0.08,
-                       left=0.22, right=0.97, top=0.88, bottom=0.12)
-ax_cost = fig.add_subplot(gs[0])
-ax_basis = fig.add_subplot(gs[1], sharex=ax_cost)
+ZERO_MODE = 'A'   # zero strip below an axis break (alternatives B: omit, C: on frame)
+if ZERO_MODE == 'A':
+    gs = gridspec.GridSpec(3, 1, height_ratios=[1, 0.09, 1], hspace=0.0,
+                           left=0.22, right=0.97, top=0.88, bottom=0.12)
+    ax_cost = fig.add_subplot(gs[0])
+    ax_zero = fig.add_subplot(gs[1], sharex=ax_cost)
+    # spacer between the zero strip and the basis panel
+    gs2 = gridspec.GridSpecFromSubplotSpec(2, 1, subplot_spec=gs[2],
+                                           height_ratios=[0.08, 1], hspace=0)
+    ax_basis = fig.add_subplot(gs2[1], sharex=ax_cost)
+else:
+    gs = gridspec.GridSpec(2, 1, height_ratios=[1, 1], hspace=0.08,
+                           left=0.22, right=0.97, top=0.88, bottom=0.12)
+    ax_cost = fig.add_subplot(gs[0])
+    ax_basis = fig.add_subplot(gs[1], sharex=ax_cost)
 
 _any_censored = any(np.isfinite(v) and v < CENSOR_AT
                     for r in PLOT_GEOMS for v in COST[r])
@@ -242,66 +256,76 @@ _any_censored = any(np.isfinite(v) and v < CENSOR_AT
 # empty space on both ends (e.g. DHI=0.737 was rounding up to HI=10, a full
 # decade of headroom for a 1.4x margin). LO still anchors to CENSOR_AT when
 # something IS censored, so the threshold line/marker stays on-axis.
-LO = (10 ** (np.log10(CENSOR_AT) - 0.45) if _any_censored
-      else 10 ** (np.log10(DLO) - 0.3))
+LO = 10 ** (np.log10(DLO) - (0.9 if ZERO_MODE == 'C' else 0.3))     # room below the smallest value for the zero marker
 HI = 10 ** (np.log10(DHI) + 0.3)
+FLOOR = 10 ** (np.log10(LO) + 0.3)  # where an exact zero is drawn
 
-has_censored = False
+has_censored = any(np.isfinite(v) and 0 < v < CENSOR_AT
+                   for r in PLOT_GEOMS for v in COST[r])
 for r in PLOT_GEOMS:
     g = GEOM_H2O[r]
     col = shade(C_COST, g['weight'])
+    ls = GEOM_LS[r]
+    n = np.asarray(n_states)
     cost = np.asarray(COST[r], dtype=float)
-    shown = cost >= CENSOR_AT           # measured; plotted at its true value
-    # An EXACT zero is not a small number -- it is the absence of any quantum
-    # measurement (no generators => every element classically evaluable => the
-    # benchmark's NQ == 0 branch returns sigma = 0).  Drawing it as a "< 1 shot"
-    # upper limit would claim we merely failed to resolve it, so it gets its own
-    # marker at the axis floor.  Log axes cannot show zero any other way.
-    classical = cost == 0.0
-    cens = ~shown & ~classical          # below one shot; plotted as a limit
+    pos = cost > 0                 # measured, incl. below one shot: true value
+    zero = cost == 0.0             # no quantum elements at all
 
-    # Measured points, smooth curve through them.  A censored point is NOT
-    # interpolated through -- its value is unknown at this resolution, so a
-    # line into it would draw a number that was never measured.
-    if shown.sum() >= 3:
-        xs, ys = smooth(np.asarray(n_states)[shown], cost[shown], log=True)
-        ax_cost.plot(xs, ys, '-', color=col)
-    elif shown.sum() == 2:
-        ax_cost.plot(np.asarray(n_states)[shown], cost[shown], '-', color=col)
-    if shown.any():
-        ax_cost.plot(np.asarray(n_states)[shown], cost[shown], linestyle='none',
-                     marker=g['marker'], color=col)
+    # Straight segments between consecutive measured points only.  No line
+    # runs into an exact zero: it is not a point on this axis.
+    for k in range(len(n) - 1):
+        if pos[k] and pos[k + 1]:
+            ax_cost.plot(n[k:k + 2], cost[k:k + 2], linestyle=ls,
+                         linewidth=0.9, color=col)
+    ax_cost.plot(n[pos], cost[pos], linestyle='none', marker=g['marker'],
+                 color=col, zorder=6)
 
-    # Everything below one shot -- whether a small measured value or an exact
-    # zero -- is drawn AT the threshold as an open marker, never at its own
-    # value.  Two reasons: a log axis cannot place zero at all, and eps^2 M
-    # below the threshold corresponds to M < 1 in the continuous allocation
-    # model, i.e. a shot count the model cannot deliver.  Open (unfilled) says
-    # "not a measured value"; the geometry marker is kept so the series is
-    # still identifiable.  The caption states the cutoff.
-    below = cens | classical
-    if below.any():
-        has_censored = True
-        ax_cost.plot(np.asarray(n_states)[below],
-                     np.full(below.sum(), CENSOR_AT), linestyle='none',
-                     marker=g['marker'], color=col, markerfacecolor='white',
-                     markeredgewidth=1.0, markersize=5.5, zorder=7)
+    # Exact zero, three ways of drawing it.
+    for x in n[zero]:
+        zkw = dict(linestyle='none', marker=g['marker'], color=col,
+                   markerfacecolor='white', markeredgewidth=1.0, markersize=5.5,
+                   zorder=7, clip_on=False)
+        if ZERO_MODE == 'A':
+            ax_zero.plot([x], [0], **zkw)
+        elif ZERO_MODE == 'C':
+            ax_cost.plot([x], [LO], **zkw)
 
     cb = shade(C_BASIS, g['weight'])
-    xs, ys = smooth(n_states, BASIS[r])
-    ax_basis.plot(xs, ys, '-', color=cb)
-    ax_basis.plot(n_states, BASIS[r], linestyle='none', marker=g['marker'],
-                  color=cb)
+    ax_basis.plot(n_states, BASIS[r], linestyle=ls, linewidth=0.9,
+                  marker=g['marker'], color=cb)
 
 ax_cost.set_yscale('log')
 ax_cost.grid(True, which='both')
 ax_cost.set_ylim(LO, HI)
+if ZERO_MODE == 'A':
+    ax_zero.set_ylim(-1, 1)
+    ax_zero.set_yticks([0]); ax_zero.set_yticklabels([r'$0$'])
+    ax_zero.tick_params(axis='x', which='both', bottom=False, labelbottom=False)
+    ax_zero.spines['top'].set_visible(False)
+    ax_cost.spines['bottom'].set_visible(False)
+    ax_cost.tick_params(axis='x', which='both', bottom=False)
+    ax_zero.grid(True, axis='x')
+    # break marks on both y spines between the log panel and the zero strip
+    d = 0.012
+    for xx in (0, 1):
+        for yy in (0.0,):
+            ax_cost.plot((xx - d, xx + d), (yy - 1.5*d, yy + 1.5*d),
+                         transform=ax_cost.transAxes, color='k', lw=0.6,
+                         clip_on=False)
+            ax_zero.plot((xx - d, xx + d), (1 - 1.5*d*11, 1 + 1.5*d*11),
+                         transform=ax_zero.transAxes, color='k', lw=0.6,
+                         clip_on=False)
+elif ZERO_MODE == 'C':
+    ax_cost.text(-0.02, 0.0, r'$0$', transform=ax_cost.transAxes,
+                 ha='right', va='center', fontsize=9)
 ax_cost.set_ylabel(r'Sampling Cost $(\epsilon^2M)$')
 plt.setp(ax_cost.get_xticklabels(), visible=False)
 
 if has_censored:
-    ax_cost.axhline(CENSOR_AT, color='0.35', linestyle='--', linewidth=0.8,
-                    dashes=(4, 2), zorder=2)
+    ax_cost.axhline(CENSOR_AT, color='0.35', linestyle='-', linewidth=0.6,
+                    zorder=2)
+    ax_cost.text(1.0, CENSOR_AT * 1.4, r'$M=1$', ha='left', va='bottom',
+                 fontsize=7, color='0.35')
     # NO in-plot label.  "<1 shot" is a shot count, but this axis is eps^2 M in
     # Ha^2 -- writing it here labels the axis with the wrong units.  The
     # threshold line stays as a visual reference and the caption defines it.
@@ -309,7 +333,7 @@ if has_censored:
 CG = '0.25'
 pos_ = ax_cost.get_position()
 handles = [Line2D([], [], color=shade(CG, GEOM_H2O[r]['weight']),
-                  linestyle='-', marker=GEOM_H2O[r]['marker'],
+                  linestyle=GEOM_LS[r], linewidth=0.9, marker=GEOM_H2O[r]['marker'],
                   label=GEOM_H2O[r]['label']) for r in PLOT_GEOMS]
 leg = fig.legend(handles=handles, ncol=3, loc='lower center',
                  bbox_to_anchor=(pos_.x0, pos_.y1 + 0.012, pos_.width, 0.04),
@@ -329,7 +353,7 @@ ax_basis.set_xlim(0.8, 5.2)
 CG = '0.25'
 pos_ = ax_cost.get_position()
 leg = fig.legend(handles=[Line2D([], [], color=shade(CG, GEOM_H2O[r]['weight']),
-                                 linestyle='-', marker=GEOM_H2O[r]['marker'],
+                                 linestyle=GEOM_LS[r], linewidth=0.9, marker=GEOM_H2O[r]['marker'],
                                  label=GEOM_H2O[r]['label'])
                           for r in PLOT_GEOMS],
                  ncol=3, loc='lower center',

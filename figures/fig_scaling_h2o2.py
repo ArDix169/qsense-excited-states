@@ -64,6 +64,9 @@ data = {
 }
 
 
+GEOM_LS = {1.0: '-', 1.5: '--', 1.875: '--', 3.0: ':'}
+H2O2_LS = {1.5: '-', 1.875: '--', 3.0: ':'}
+
 fig = plt.figure(figsize=(COL_W, 4.4))
 
 # Margins match fig_pes_h2o2.py so the two figures align on the page.
@@ -77,14 +80,10 @@ for r, d in data.items():
     g = GEOM[r]
     cc, cb = shade(C_COST, g['weight']), shade(C_BASIS, g['weight'])
 
-    xs, ys = smooth(n_states, d['samp_cost'], log=True)
-    ax_cost.plot(xs, ys, '-', color=cc)
-    ax_cost.plot(n_states, d['samp_cost'], linestyle='none',
+    ls = H2O2_LS[r]
+    ax_cost.plot(n_states, d['samp_cost'], linestyle=ls, linewidth=0.9,
                  marker=g['marker'], color=cc)
-
-    xs, ys = smooth(n_states, d['basis'])
-    ax_basis.plot(xs, ys, '-', color=cb)
-    ax_basis.plot(n_states, d['basis'], linestyle='none',
+    ax_basis.plot(n_states, d['basis'], linestyle=ls, linewidth=0.9,
                   marker=g['marker'], color=cb)
 
 ax_cost.set_yscale('log')
@@ -104,7 +103,7 @@ ax_basis.set_xlabel(r'Number of States Targeted in $\mathrm{H}_2\mathrm{O}_2$')
 CG = '0.25'
 pos = ax_cost.get_position()
 leg = fig.legend(handles=[Line2D([], [], color=shade(CG, GEOM[r]['weight']),
-                                 linestyle='-', marker=GEOM[r]['marker'],
+                                 linestyle=H2O2_LS[r], linewidth=0.9, marker=GEOM[r]['marker'],
                                  label=GEOM[r]['label']) for r in data],
                  ncol=3, loc='lower center',
                  bbox_to_anchor=(pos.x0 - 0.025, 0.905, pos.width, 0.04),
