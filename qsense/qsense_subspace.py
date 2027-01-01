@@ -1431,6 +1431,21 @@ if frozen_theta_map:
     for (g, pos), val in sorted(frozen_theta_map.items()):
         print(f'  group {g}, position {pos}: θ = {val:.6f}')
 
+# --- Fixed-basis classical control (revision memo section 2, row 2) ---------
+# QSENSE_THETA_ZERO=1 keeps the selected basis (the same reference CSFs and the
+# same explicit pair configurations) but holds every rotation angle at zero and
+# skips the angle optimization, so each basis state is its bare configuration
+# and no circuit is needed.  Run with opt_orb = False (argument 10) to hold the
+# orbitals fixed as well.  Default (unset or 0): normal Q-SENSE.
+l_theta_zero = os.environ.get('QSENSE_THETA_ZERO', '0') == '1'
+theta_method = None if l_theta_zero else "L-BFGS-B"
+if l_theta_zero:
+    list_list_theta_opt = [[0.0] * len(_t) for _t in list_list_theta_opt]
+    frozen_theta_map = {}
+    print(f'\n[theta-zero] QSENSE_THETA_ZERO=1: all '
+          f'{sum(len(_t) for _t in list_list_theta_opt)} angles held at 0, '
+          f'angle optimization skipped, orbital optimization = {l_opt_orb}')
+
 print("Opt Theta list before optimizing: ", list_list_theta_opt)
 print(sum(len(list_list_theta) for list_list_theta in list_list_theta_opt))
 
@@ -1438,12 +1453,12 @@ if l_use_decomp_genmat:
     list_list_genmat_to_use = copy.deepcopy(list_list_decomp_genmat)
     list_list_theta_opt, list_Uvec_opt, list_Umat_opt, list_UCSF_opt = opt_multi_train_UCSF(list_list_pair_ex_space,
     list_list_theta_opt,list_list_genmat_to_use,l_use_decomp_genmat, Enuc, obt, tbt, nparal, list_sym_CSF_vec, shared_unitary_groups, no_states, list_list_extra_vecs=list_list_extra_vecs,
-    frozen_theta_map=frozen_theta_map)
+    frozen_theta_map=frozen_theta_map, method=theta_method)
 else:
     list_list_genmat_to_use = copy.deepcopy(list_list_genmat)
     list_list_theta_opt, list_Uvec_opt, list_Umat_opt, list_UCSF_opt = opt_multi_train_UCSF(list_list_pair_ex_space,
     list_list_theta_opt,list_list_genmat_to_use,l_use_decomp_genmat, Enuc, obt, tbt, nparal, list_sym_CSF_vec, shared_unitary_groups, no_states, list_list_extra_vecs=list_list_extra_vecs,
-    frozen_theta_map=frozen_theta_map)
+    frozen_theta_map=frozen_theta_map, method=theta_method)
 
 print("Opt Theta list after optimizing: ", list_list_theta_opt)
 print(sum(len(list_list_theta) for list_list_theta in list_list_theta_opt))
@@ -1909,7 +1924,8 @@ while abs(improve) > orbopt_conv_thrsh:
     print(f"\nRound {nround}")
 
     list_list_theta_opt, list_Uvec_opt, list_Umat_opt, list_UCSF_opt = opt_multi_train_UCSF(list_list_pair_ex_space,list_list_theta_opt,list_list_genmat_to_use,l_use_decomp_genmat,Enuc, obt, tbt,
-    nparal, list_sym_CSF_vec, shared_unitary_groups, no_states, list_list_extra_vecs=list_list_extra_vecs, frozen_theta_map=frozen_theta_map)
+    nparal, list_sym_CSF_vec, shared_unitary_groups, no_states, list_list_extra_vecs=list_list_extra_vecs, frozen_theta_map=frozen_theta_map,
+    method=theta_method)
 
     # ── UCSF orthogonality check after theta optimization ──────────────────────
     _n_ucsf = len(list_UCSF_opt)
@@ -2340,6 +2356,8 @@ n_basis_ia = sum(1 for sublist in list_improvement for x in sublist
 
 output_data = {
     "output_energy": list(output_energy),  # Ensure it's a standard list, not a numpy array
+    "theta_zero": bool(l_theta_zero),      # fixed-basis classical control
+    "opt_orb": bool(l_opt_orb),
     "irrep_label_choice": irrep_label_choice,
     "rdist": rdist,
     "no_states": no_states,

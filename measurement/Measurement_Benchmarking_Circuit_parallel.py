@@ -469,12 +469,22 @@ def _diag_task(i):
 
 circuit_cx_counts = []
 circuit_depth = []
+# Quantum-measured elements only (those with nonzero estimator std, i.e. the
+# elements that require shots).  Classical elements return sigma = 0 and
+# zero-gate circuits; the lists above average over all of them, these do not.
+quantum_cx_counts = []
+quantum_depth = []
+n_shot_elements = 0
 
 for i, h_ii, sig_ii, cx, dep in _run_pool(_diag_task, list(range(Nstates)), NPARAL, 'diag'):
     Hsub[i, i] = h_ii
     sig_matrix[i, i] = sig_ii
     circuit_cx_counts.append(cx)
     circuit_depth.append(dep)
+    if sig_ii > 0:
+        n_shot_elements += 1
+        quantum_cx_counts.append(cx)
+        quantum_depth.append(dep)
 
 
 # ----------------------------------------------------------------------------
@@ -536,6 +546,10 @@ for i, j, h_ij, sig_ij, cx, dep in _run_pool(_offdiag_task, offdiag_pairs, NPARA
     circuit_depth.append(dep)
     circuit_cx_counts.append(cx)
     circuit_depth.append(dep)
+    if sig_ij > 0:
+        n_shot_elements += 1            # counted once per unique (i, j) pair
+        quantum_cx_counts += [cx, cx]   # same double counting as above
+        quantum_depth += [dep, dep]
 
 
 # ----------------------------------------------------------------------------
@@ -611,6 +625,18 @@ output_data = {
         'total': int(np.sum(circuit_depth)),
     },
     'nparal': int(NPARAL),
+    # unique matrix elements (upper triangle incl. diagonal) and how many of
+    # them need shots; averages over the quantum-measured elements only
+    'n_elements_unique': int(Nstates * (Nstates + 1) // 2),
+    'n_elements_requiring_shots': int(n_shot_elements),
+    'cx_counts_quantum_only': {
+        'mean': float(np.mean(quantum_cx_counts)) if quantum_cx_counts else 0.0,
+        'max': int(np.max(quantum_cx_counts)) if quantum_cx_counts else 0,
+    },
+    'depth_quantum_only': {
+        'mean': float(np.mean(quantum_depth)) if quantum_depth else 0.0,
+        'max': int(np.max(quantum_depth)) if quantum_depth else 0,
+    },
 }
 
 if _args.output_json:
